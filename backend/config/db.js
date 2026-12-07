@@ -1,12 +1,31 @@
+const fs = require('fs');
 const path = require('path');
+const tls = require('tls');
 const mysql = require('mysql2/promise');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
+const useSsl =
+    String(process.env.DB_SSL || '').toLowerCase() === 'true' ||
+    Boolean(process.env.DB_HOST && process.env.DB_HOST.includes('tidbcloud.com'));
+
+const sslConfig = useSsl
+    ? {
+          minVersion: 'TLSv1.2',
+          rejectUnauthorized: true,
+          ca: process.env.DB_SSL_CA
+              ? fs.readFileSync(process.env.DB_SSL_CA, 'utf8')
+              : tls.rootCertificates,
+          servername: process.env.DB_HOST || undefined
+      }
+    : undefined;
+
 const pool = mysql.createPool({
     host: process.env.DB_HOST || 'localhost',
+    port: Number(process.env.DB_PORT) || 4000,
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'enterprise_workflow',
+    ssl: sslConfig,
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
